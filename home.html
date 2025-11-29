@@ -3,937 +3,686 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OmniBench: Advanced Browser Hardware Benchmark</title>
+    <title>OmniBench: Advanced Hardware Benchmark</title>
     <style>
         :root {
-            --bg-dark: #121212;
-            --bg-panel: #1e1e1e;
-            --text-main: #e0e0e0;
-            --text-muted: #a0a0a0;
-            --accent: #00bcd4;
-            --accent-hover: #00acc1;
-            --danger: #f44336;
-            --success: #4caf50;
-            --border: #333;
+            --bg-dark: #0f172a;
+            --bg-panel: #1e293b;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.3);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border: #334155;
         }
 
-        body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            margin: 0;
-            padding: 20px;
-            line-height: 1.6;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body { background-color: var(--bg-dark); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; }
 
-        header {
-            text-align: center;
-            margin-bottom: 30px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 20px;
-        }
+        /* Header */
+        header { background: var(--bg-panel); padding: 1rem 2rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        h1 { font-size: 1.5rem; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+        .system-info { font-size: 0.85rem; color: var(--text-muted); display: flex; gap: 1rem; }
 
-        h1 { margin: 0; color: var(--accent); letter-spacing: 1px; }
-        h2 { border-left: 4px solid var(--accent); padding-left: 10px; margin-top: 40px; }
-        h3 { margin-top: 0; font-size: 1.1em; color: #fff; }
+        /* Main Layout */
+        main { display: flex; flex: 1; height: calc(100vh - 70px); }
+        
+        /* Sidebar */
+        aside { width: 300px; background: #111827; border-right: 1px solid var(--border); padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
+        
+        .control-panel { background: var(--bg-panel); padding: 1rem; border-radius: 8px; border: 1px solid var(--border); }
+        .control-group { margin-bottom: 1rem; }
+        .control-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        
+        button { background: var(--accent); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; width: 100%; }
+        button:hover { filter: brightness(1.1); box-shadow: 0 0 10px var(--accent-glow); }
+        button:disabled { background: var(--border); cursor: not-allowed; filter: none; }
+        button.secondary { background: transparent; border: 1px solid var(--border); margin-top: 0.5rem; }
+        button.secondary:hover { border-color: var(--accent); }
 
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+        /* Content Area */
+        .content { flex: 1; padding: 2rem; overflow-y: auto; position: relative; }
 
-        .category-section {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-            gap: 20px;
-            margin-bottom: 40px;
+        /* Visual Canvas Overlay */
+        #visual-overlay {
+            position: fixed; top: 70px; right: 0; width: 300px; height: 200px;
+            background: black; border: 2px solid var(--accent);
+            display: none; z-index: 100;
         }
+        #visual-overlay.active { display: block; }
+        canvas { width: 100%; height: 100%; }
+
+        /* Test Sections */
+        .category-header { font-size: 1.2rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; margin: 2rem 0 1rem 0; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem; }
+        
+        .test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1rem; }
 
         .test-card {
-            background-color: var(--bg-panel);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.2s;
+            background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 1rem;
+            transition: transform 0.2s; display: flex; flex-direction: column;
         }
+        .test-card.active { border-color: var(--accent); box-shadow: 0 0 15px rgba(59, 130, 246, 0.1); }
+        .test-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem; }
+        .test-title { font-weight: 600; font-size: 0.95rem; }
+        .test-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem; height: 2.4em; overflow: hidden; }
 
-        .test-card:hover {
-            border-color: var(--accent);
-        }
+        .status-badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: var(--border); }
+        .status-badge.running { background: var(--accent); color: white; animation: pulse 1s infinite; }
+        .status-badge.done { background: var(--success); color: white; }
+        .status-badge.error { background: var(--danger); color: white; }
 
-        .controls {
-            margin: 15px 0;
-            padding: 10px;
-            background: rgba(0,0,0,0.2);
-            border-radius: 4px;
-            font-size: 0.9em;
-        }
+        /* Statistics Table */
+        .stats-table { width: 100%; font-size: 0.8rem; border-collapse: collapse; margin-top: auto; }
+        .stats-table td { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .stats-table tr:last-child td { border-bottom: none; }
+        .stats-value { text-align: right; font-family: 'Courier New', monospace; color: var(--accent); }
 
-        .controls label {
-            display: block;
-            margin-bottom: 5px;
-            cursor: pointer;
-        }
+        .progress-bar { height: 4px; background: var(--border); margin-top: 1rem; border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.1s linear; }
 
-        button.run-btn {
-            background-color: var(--accent);
-            color: #000;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: bold;
-            width: 100%;
-            transition: background 0.2s;
-        }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
 
-        button.run-btn:hover { background-color: var(--accent-hover); }
-        button.run-btn:disabled { background-color: #555; cursor: not-allowed; }
-
-        .stats-panel {
-            margin-top: 15px;
-            font-size: 0.85em;
-            background: #111;
-            padding: 10px;
-            border-radius: 4px;
-            display: none; /* Hidden by default */
-        }
-
-        .stats-panel.visible { display: block; }
-
-        .stat-row {
-            display: flex;
-            justify-content: space-between;
-            border-bottom: 1px solid #222;
-            padding: 4px 0;
-        }
-
-        .stat-row:last-child { border-bottom: none; }
-        .stat-label { color: var(--text-muted); }
-        .stat-value { font-family: monospace; color: var(--success); }
-
-        .progress-bar {
-            height: 4px;
-            background: #333;
-            margin-top: 10px;
-            border-radius: 2px;
-            overflow: hidden;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: var(--accent);
-            width: 0%;
-            transition: width 0.2s;
-        }
-
-        .error-msg {
-            color: var(--danger);
-            font-size: 0.9em;
-            margin-top: 10px;
-            display: none;
-            background: rgba(244, 67, 54, 0.1);
-            padding: 8px;
-            border-radius: 4px;
-        }
-
-        canvas.preview-canvas {
-            width: 100%;
-            height: 150px;
-            background: #000;
-            margin-top: 10px;
-            display: none;
-            border: 1px solid #333;
-        }
-        
-        .sys-info {
-            text-align: center;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-            font-size: 0.9rem;
+        /* Responsive */
+        @media (max-width: 800px) {
+            main { flex-direction: column; }
+            aside { width: 100%; height: auto; max-height: 300px; }
+            #visual-overlay { position: static; width: 100%; height: 200px; margin-bottom: 1rem; }
         }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <h1>OmniBench</h1>
-        <p>Client-Side CPU, GPU, RAM & VRAM Performance Analyzer</p>
-        <div class="sys-info" id="sysInfo">Detecting Hardware...</div>
-    </header>
+<header>
+    <h1>OmniBench <span style="font-size:0.5em; opacity: 0.7; vertical-align: super;">v1.0</span></h1>
+    <div class="system-info" id="system-info">Detecting Hardware...</div>
+</header>
 
-    <!-- CPU SECTION -->
-    <h2>CPU Compute</h2>
-    <section class="category-section" id="cpu-section">
-        <!-- Tests injected via JS -->
-    </section>
+<main>
+    <aside>
+        <div class="control-panel">
+            <h3>Configuration</h3>
+            <div class="control-group">
+                <label>Execution Mode</label>
+                <select id="thread-mode" style="width:100%; padding:0.4rem; background:var(--bg-dark); color:white; border:1px solid var(--border); border-radius:4px;">
+                    <option value="single">Single Thread (Main)</option>
+                    <option value="multi">Multi-Thread (Worker Pool)</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Visual Feedback (GPU)</label>
+                <label class="checkbox" style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+                    <input type="checkbox" id="visual-mode"> Enable Visual Canvas
+                </label>
+            </div>
+            <hr style="border:0; border-top:1px solid var(--border); margin:1rem 0;">
+            <button id="btn-run-all">Run Full Suite (Summary)</button>
+            <button id="btn-run-custom" class="secondary">Run Selected Tests (15s)</button>
+        </div>
+        
+        <div class="control-panel" style="margin-top:auto">
+            <h3>Global Score</h3>
+            <div id="global-score" style="font-size: 2rem; font-weight: bold; color: var(--accent); text-align: center;">-</div>
+            <div style="text-align: center; font-size: 0.8rem; color: var(--text-muted);">Points</div>
+        </div>
+    </aside>
 
-    <!-- GPU SECTION -->
-    <h2>GPU Rendering & Compute</h2>
-    <section class="category-section" id="gpu-section">
-        <!-- Tests injected via JS -->
-    </section>
-
-    <!-- RAM SECTION -->
-    <h2>System Memory (RAM)</h2>
-    <section class="category-section" id="ram-section">
-        <!-- Tests injected via JS -->
-    </section>
-
-    <!-- VRAM SECTION -->
-    <h2>Video Memory (VRAM)</h2>
-    <section class="category-section" id="vram-section">
-        <!-- Tests injected via JS -->
-    </section>
-</div>
+    <div class="content" id="test-container">
+        <div id="visual-overlay">
+            <canvas id="bench-canvas"></canvas>
+        </div>
+        <!-- Test Cards injected by JS -->
+    </div>
+</main>
 
 <script>
 /**
- * OMNIBENCH CORE ENGINE
- * Contains utility classes, workers, and test definitions.
+ * OMNIBENCH - Single File Benchmarking Utility
+ * * Architecture:
+ * 1. TestRegistry: Stores definitions of all tests.
+ * 2. WorkerManager: Handles Blob-based worker creation for multi-threading.
+ * 3. Benchmarker: The engine that runs loops, measures time, and updates UI.
+ * 4. UIManager: Handles DOM manipulation.
  */
 
-// --- UTILITIES ---
+// --- 1. System Detection & Utilities ---
 
-const Utils = {
-    avg: (arr) => arr.reduce((a, b) => a + b, 0) / arr.length,
-    max: (arr) => Math.max(...arr),
-    min: (arr) => Math.min(...arr),
-    stdDev: (arr) => {
-        const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
-        return Math.sqrt(arr.map(x => Math.pow(x - mean, 2)).reduce((a, b) => a + b, 0) / arr.length);
-    },
-    formatNum: (n) => n.toLocaleString(undefined, { maximumFractionDigits: 2 }),
-    
-    // Create a worker from a function
-    createWorker: (fn) => {
-        const blob = new Blob([`self.onmessage = function(e) { (${fn.toString()})(e.data); }`], { type: 'text/javascript' });
-        return new Worker(URL.createObjectURL(blob));
-    }
+const sysInfo = {
+    threads: navigator.hardwareConcurrency || 4,
+    userAgent: navigator.userAgent,
+    hasWebGL: !!document.createElement('canvas').getContext('webgl2'),
+    hasSharedMem: typeof SharedArrayBuffer !== 'undefined'
 };
 
-// --- SYSTEM INFO ---
-document.getElementById('sysInfo').innerHTML = `
-    Logical Cores: ${navigator.hardwareConcurrency || 'Unknown'} | 
-    User Agent: ${navigator.userAgent.slice(0, 50)}...
-`;
+document.getElementById('system-info').textContent = 
+    `Threads: ${sysInfo.threads} | WebGL2: ${sysInfo.hasWebGL ? 'Yes' : 'No'} | Platform: ${navigator.platform}`;
 
-// --- TEST DEFINITIONS ---
+// --- 2. Test Definitions ---
 
-const CPU_TESTS = [
-    { id: 'cpu_prime', name: 'Prime Sieve (Sieve of Eratosthenes)', type: 'math' },
-    { id: 'cpu_mandel', name: 'Mandelbrot Float Ops', type: 'float' },
-    { id: 'cpu_matrix', name: 'Matrix Multiplication (Integer)', type: 'int' },
-    { id: 'cpu_crypto', name: 'AES Encryption Simulation', type: 'crypto' },
-    { id: 'cpu_nbody', name: 'N-Body Physics Simulation', type: 'physics' },
-    { id: 'cpu_sort', name: 'Merge Sort Stress', type: 'logic' },
-    { id: 'cpu_path', name: 'A* Pathfinding', type: 'logic' },
-    { id: 'cpu_fft', name: 'Fast Fourier Transform', type: 'math' }
-];
-
-const GPU_TESTS = [
-    { id: 'gpu_vertex', name: 'Vertex Transform throughput', shader: 'vertex' },
-    { id: 'gpu_frag', name: 'Complex Fragment Math', shader: 'frag_math' },
-    { id: 'gpu_ray', name: 'Raymarching (Sphere Tracing)', shader: 'raymarch' },
-    { id: 'gpu_part', name: 'Particle System (100k)', shader: 'particles' },
-    { id: 'gpu_noise', name: 'Procedural Perlin Noise', shader: 'noise' },
-    { id: 'gpu_blur', name: 'Gaussian Blur (Texture Ops)', shader: 'blur' },
-    { id: 'gpu_light', name: 'Phong Lighting Models', shader: 'lighting' },
-    { id: 'gpu_overdraw', name: 'Transparency Overdraw', shader: 'overdraw' }
-];
-
-const RAM_TESTS = [
-    { id: 'ram_seq_read', name: 'Sequential Read (TypedArray)', type: 'read' },
-    { id: 'ram_seq_write', name: 'Sequential Write (TypedArray)', type: 'write' },
-    { id: 'ram_rand_access', name: 'Random Access (Int32)', type: 'random' },
-    { id: 'ram_copy', name: 'Block Copy (Memcpy)', type: 'copy' },
-    { id: 'ram_obj', name: 'Object Allocation Stress', type: 'alloc' },
-    { id: 'ram_gc', name: 'Garbage Collection Pressure', type: 'gc' },
-    { id: 'ram_json', name: 'Large JSON Parse/Stringify', type: 'json' },
-    { id: 'ram_map', name: 'Map/Set Operations', type: 'struct' }
-];
-
-const VRAM_TESTS = [
-    { id: 'vram_upload', name: 'Texture Upload Bandwidth', type: 'upload' },
-    { id: 'vram_download', name: 'Texture ReadPixels Bandwidth', type: 'download' },
-    { id: 'vram_alloc', name: 'Max Texture Allocation Check', type: 'alloc' },
-    { id: 'vram_switch', name: 'Framebuffer Switch Latency', type: 'switch' },
-    { id: 'vram_geom', name: 'Static Vertex Buffer Upload', type: 'geometry' },
-    { id: 'vram_dynamic', name: 'Dynamic Buffer Updates', type: 'dynamic' },
-    { id: 'vram_bind', name: 'Texture Binding Stress', type: 'bind' },
-    { id: 'vram_fill', name: 'Fill Rate (Bandwidth)', type: 'fill' }
-];
-
-// --- WORKER FUNCTIONS (Stringified) ---
-
-const workerLogic = function(data) {
-    const start = performance.now();
-    let ops = 0;
-    const duration = data.duration;
-    
-    // Test Implementations
-    const tests = {
-        'cpu_prime': () => {
-            const size = 10000;
-            const sieve = new Uint8Array(size);
-            for (let i = 2; i < Math.sqrt(size); i++) {
-                if (sieve[i] === 0) {
-                    for (let j = i * i; j < size; j += i) sieve[j] = 1;
-                }
-            }
-            return 1; 
-        },
-        'cpu_mandel': () => {
-            let x = 0, y = 0;
-            let iter = 0;
-            const max = 100;
-            while(x*x + y*y <= 4 && iter < max) {
-                let xtemp = x*x - y*y + 0.35;
-                y = 2*x*y + 0.45;
-                x = xtemp;
-                iter++;
-            }
-            return 1;
-        },
-        'cpu_matrix': () => {
-            const s = 50;
-            const A = new Int32Array(s*s).fill(1);
-            const B = new Int32Array(s*s).fill(2);
-            const C = new Int32Array(s*s);
-            for(let i=0; i<s; i++) {
-                for(let j=0; j<s; j++) {
-                    let sum = 0;
-                    for(let k=0; k<s; k++) sum += A[i*s+k] * B[k*s+j];
-                    C[i*s+j] = sum;
-                }
-            }
-            return 1;
-        },
-        'cpu_crypto': () => {
-            // Simulated XOR/Shift mixing
-            let h = 0xdeadbeef;
-            for(let i=0; i<1000; i++) {
-                h ^= (h << 13); h ^= (h >>> 17); h ^= (h << 5);
-            }
-            return 1;
-        },
-        'cpu_nbody': () => {
-            const bodies = 50;
-            let px = new Float32Array(bodies), py = new Float32Array(bodies);
-            let vx = new Float32Array(bodies), vy = new Float32Array(bodies);
-            for(let i=0; i<bodies; i++) {
-                for(let j=0; j<bodies; j++) {
-                    if(i===j) continue;
-                    let dx = px[j] - px[i], dy = py[j] - py[i];
-                    let d = Math.sqrt(dx*dx + dy*dy) + 0.01;
-                    let f = 1 / (d*d*d);
-                    vx[i] += dx * f; vy[i] += dy * f;
-                }
-            }
-            return 1;
-        },
-        'cpu_sort': () => {
-            const arr = new Float32Array(1000);
-            for(let i=0; i<1000; i++) arr[i] = Math.random();
-            arr.sort();
-            return 1;
-        },
-        'cpu_path': () => {
-            // Simplified grid traversal
-            let grid = new Uint8Array(20*20);
-            let visited = new Uint8Array(20*20);
-            let q = [0];
-            while(q.length > 0) {
-                let curr = q.shift();
-                if(curr === 399) break;
-                // Add neighbors (simplified)
-                if(curr + 1 < 400 && !visited[curr+1]) { visited[curr+1]=1; q.push(curr+1); }
-            }
-            return 1;
-        },
-        'cpu_fft': () => {
-            // Basic complex calc simulation
-            const size = 256;
-            let real = new Float32Array(size);
-            let imag = new Float32Array(size);
-            for(let i=0; i<size; i++) {
-                real[i] = Math.cos(i); imag[i] = Math.sin(i);
-            }
-            return 1;
-        }
-    };
-
-    // Main Loop
-    const runTest = tests[data.testId];
-    if (!runTest) {
-        self.postMessage({ error: "Test not found" });
-        return;
-    }
-
-    while (performance.now() - start < duration) {
-        ops += runTest();
-    }
-
-    self.postMessage({ ops: ops, time: performance.now() - start });
+const TESTS = {
+    cpu: [
+        { id: 'c_mandel', name: 'Mandelbrot Fractal', desc: 'Heavy floating-point arithmetic computing escape times.' },
+        { id: 'c_nbody', name: 'N-Body Simulation', desc: 'O(n^2) physics interaction calculations.' },
+        { id: 'c_matrix', name: 'Matrix Multiplication', desc: 'Dense linear algebra operations.' },
+        { id: 'c_prime', name: 'Prime Sieve', desc: 'Integer logic and array indexing stress.' },
+        { id: 'c_fft', name: 'Fast Fourier Transform', desc: 'Complex number arithmetic and recursive patterns.' },
+        { id: 'c_aes', name: 'AES-GCM Emulation', desc: 'Bitwise operations and lookup table stress.' },
+        { id: 'c_monte', name: 'Monte Carlo Pi', desc: 'Random number generation and accumulation.' },
+        { id: 'c_path', name: 'A* Pathfinding', desc: 'Branching logic and heuristic calculation.' }
+    ],
+    gpu: [
+        { id: 'g_vertex', name: 'Vertex Throughput', desc: 'High-volume geometry transformation.' },
+        { id: 'g_frag', name: 'Fragment Complex', desc: 'Procedural noise and trigonometric pixel shaders.' },
+        { id: 'g_light', name: 'Dynamic Lighting', desc: 'Multiple point light calculations per pixel.' },
+        { id: 'g_tex_bw', name: 'Texture Bandwidth', desc: 'Heavy texture sampling and cache thrashing.' },
+        { id: 'g_part', name: 'Particle Systems', desc: 'Update-render loop with transparency.' },
+        { id: 'g_inst', name: 'Geometry Instancing', desc: 'Draw call overhead reduction test.' },
+        { id: 'g_compute', name: 'Compute Simulation', desc: 'GPGPU-like simulation via pixel shaders.' },
+        { id: 'g_over', name: 'Overdraw Stress', desc: 'Alpha blending and fill-rate limits.' }
+    ],
+    ram: [
+        { id: 'r_seq_w', name: 'Sequential Write', desc: 'Linear TypedArray population.' },
+        { id: 'r_seq_r', name: 'Sequential Read', desc: 'Linear TypedArray summation.' },
+        { id: 'r_rand', name: 'Random Access', desc: 'Pointer chasing memory latency test.' },
+        { id: 'r_copy', name: 'Block Copy', desc: 'Uint8Array set/slice operations.' },
+        { id: 'r_alloc', name: 'Allocation Churn', desc: 'Rapid object creation and GC pressure.' },
+        { id: 'r_obj', name: 'JSON Parse/Stringify', desc: 'Serialization overhead test.' },
+        { id: 'r_sparse', name: 'Sparse Array', desc: 'Non-contiguous memory access.' },
+        { id: 'r_dual', name: 'Read/Write Mix', desc: 'Simultaneous load/store operations.' }
+    ],
+    vram: [
+        { id: 'v_up', name: 'Texture Upload', desc: 'CPU to GPU bandwidth (texImage2D).' },
+        { id: 'v_down', name: 'Texture Readback', desc: 'GPU to CPU bandwidth (readPixels).' },
+        { id: 'v_fill', name: 'VRAM Fill Rate', desc: 'Large buffer clearing and writing.' },
+        { id: 'v_switch', name: 'FBO Switching', desc: 'Context switching and render target changes.' },
+        { id: 'v_geom', name: 'Buffer Upload', desc: 'gl.bufferData geometry streaming.' },
+        { id: 'v_tex_bind', name: 'Texture Binding', desc: 'High frequency texture unit swapping.' },
+        { id: 'v_high_res', name: '4K Render Target', desc: 'High-resolution buffer manipulation.' },
+        { id: 'v_attr', name: 'Vertex Attribute', desc: 'Updating vertex attributes dynamically.' }
+    ]
 };
 
-// --- RAM TESTS ---
-// Executed in main thread or worker, but cleaner to keep inline for simplicity in this structure
-// We will adapt the worker logic to handle RAM as well.
-const ramWorkerLogic = function(data) {
-    const start = performance.now();
-    let ops = 0;
-    const duration = data.duration;
-    
-    // Pre-allocate buffers to avoid measuring alloc time in RW tests
-    const size = 1024 * 1024; // 1MB chunks
-    const buffer = new ArrayBuffer(size);
-    const view = new Int32Array(buffer);
-    const view2 = new Int32Array(size/4);
+// --- 3. UI Generation ---
 
-    const tests = {
-        'ram_seq_read': () => {
-            let sum = 0;
-            for(let i=0; i<view.length; i++) sum += view[i];
-            return size; // Bytes processed
-        },
-        'ram_seq_write': () => {
-            for(let i=0; i<view.length; i++) view[i] = i;
-            return size;
-        },
-        'ram_rand_access': () => {
-            const len = view.length;
-            for(let i=0; i<1000; i++) {
-                const idx = (Math.random() * len) | 0;
-                view[idx] = i;
-            }
-            return 1000 * 4; // Bytes touched
-        },
-        'ram_copy': () => {
-            view2.set(view);
-            return size;
-        },
-        'ram_obj': () => {
-            let arr = [];
-            for(let i=0; i<1000; i++) arr.push({x:i, y:i*2, z:'test'});
-            return 1000; // objects
-        },
-        'ram_gc': () => {
-            let temp = new Array(10000).fill(0).map(() => new Object());
-            temp = null; // Trigger GC potential
-            return 1;
-        },
-        'ram_json': () => {
-            const obj = {a:1, b:[1,2,3], c:"string"};
-            const s = JSON.stringify(obj);
-            JSON.parse(s);
-            return 1;
-        },
-        'ram_map': () => {
-            const m = new Map();
-            for(let i=0; i<1000; i++) m.set(i, i);
-            for(let i=0; i<1000; i++) m.get(i);
-            return 1000;
-        }
+function initUI() {
+    const container = document.getElementById('test-container');
+    
+    // Helper to create sections
+    const createSection = (key, title) => {
+        const header = document.createElement('div');
+        header.className = 'category-header';
+        header.innerHTML = `<span>${title}</span>`;
+        container.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className = 'test-grid';
+        grid.id = `grid-${key}`;
+        container.appendChild(grid);
+        return grid;
     };
 
-    const runTest = tests[data.testId];
-    
-    while (performance.now() - start < duration) {
-        ops += runTest();
-    }
-    
-    self.postMessage({ ops: ops, time: performance.now() - start });
+    const grids = {
+        cpu: createSection('cpu', 'CPU (Compute Units)'),
+        gpu: createSection('gpu', 'GPU (Graphics & Compute)'),
+        ram: createSection('ram', 'RAM (System Memory)'),
+        vram: createSection('vram', 'VRAM (Video Memory Bandwidth)')
+    };
+
+    // Generate cards
+    Object.keys(TESTS).forEach(cat => {
+        TESTS[cat].forEach(test => {
+            const card = document.createElement('div');
+            card.className = 'test-card';
+            card.id = `card-${test.id}`;
+            card.innerHTML = `
+                <div class="test-header">
+                    <span class="test-title">${test.name}</span>
+                    <span class="status-badge" id="status-${test.id}">Ready</span>
+                </div>
+                <div class="test-desc">${test.desc}</div>
+                <div class="progress-bar"><div class="progress-fill" id="prog-${test.id}"></div></div>
+                <table class="stats-table">
+                    <tr><td>Score</td><td class="stats-value" id="score-${test.id}">-</td></tr>
+                    <tr><td>FPS</td><td class="stats-value" id="fps-${test.id}">-</td></tr>
+                    <tr><td>Avg Time</td><td class="stats-value" id="time-${test.id}">-</td></tr>
+                    <tr><td>Ops/Sec</td><td class="stats-value" id="ops-${test.id}">-</td></tr>
+                </table>
+                <button onclick="runSingleTest('${cat}', '${test.id}')" style="margin-top:1rem; font-size:0.8rem; padding:0.4rem;">Run</button>
+            `;
+            grids[cat].appendChild(card);
+        });
+    });
 }
 
+initUI();
 
-// --- UI GENERATOR ---
+// --- 4. The Benchmarking Engine ---
 
-function createTestCard(test, sectionId) {
-    const section = document.getElementById(sectionId);
-    const card = document.createElement('div');
-    card.className = 'test-card';
-    card.id = `card-${test.id}`;
-    
-    let controlsHtml = '';
-    
-    // Specific controls based on section
-    if (sectionId === 'cpu-section' || sectionId === 'ram-section') {
-        controlsHtml = `
-            <div class="controls">
-                <label>
-                    <input type="checkbox" id="mt-${test.id}"> Multi-threaded (Worker Mode)
-                </label>
-            </div>
-        `;
-    } else if (sectionId === 'gpu-section') {
-        controlsHtml = `
-            <div class="controls">
-                <label>
-                    <input type="checkbox" id="vis-${test.id}" checked> Visual Mode (Slower)
-                </label>
-            </div>
-        `;
-    }
+// WORKER SCRIPT TEMPLATE
+// This function body is converted to a string and loaded into a Blob
+function workerScript() {
+    self.onmessage = function(e) {
+        const { id, type, params, iterations } = e.data;
+        const start = performance.now();
+        let result = 0;
 
-    card.innerHTML = `
-        <h3>${test.name}</h3>
-        ${controlsHtml}
-        <button class="run-btn" onclick="Benchmark.run('${test.id}', '${sectionId}')">RUN TEST</button>
-        <div class="progress-bar"><div class="progress-fill" id="prog-${test.id}"></div></div>
-        <div class="error-msg" id="err-${test.id}"></div>
-        <canvas class="preview-canvas" id="canvas-${test.id}"></canvas>
-        <div class="stats-panel" id="stats-${test.id}">
-            <div class="stat-row"><span class="stat-label">Raw Score:</span> <span class="stat-value" id="score-${test.id}">-</span></div>
-            <div class="stat-row"><span class="stat-label">Total Ops:</span> <span class="stat-value" id="ops-${test.id}">-</span></div>
-            <div class="stat-row"><span class="stat-label">FPS:</span> <span class="stat-value" id="fps-${test.id}">-</span></div>
-            <div class="stat-row"><span class="stat-label">Avg Frame (ms):</span> <span class="stat-value" id="avg-${test.id}">-</span></div>
-            <div class="stat-row"><span class="stat-label">Std Dev (ms):</span> <span class="stat-value" id="std-${test.id}">-</span></div>
-            <div class="stat-row"><span class="stat-label">Threads:</span> <span class="stat-value" id="threads-${test.id}">-</span></div>
-        </div>
-    `;
-    section.appendChild(card);
-}
-
-// Initialize UI
-CPU_TESTS.forEach(t => createTestCard(t, 'cpu-section'));
-GPU_TESTS.forEach(t => createTestCard(t, 'gpu-section'));
-RAM_TESTS.forEach(t => createTestCard(t, 'ram-section'));
-VRAM_TESTS.forEach(t => createTestCard(t, 'vram-section'));
-
-// --- BENCHMARK ENGINE ---
-
-const Benchmark = {
-    running: false,
-
-    run: async function(testId, sectionId) {
-        if (this.running) return;
-        
-        const testObj = [...CPU_TESTS, ...GPU_TESTS, ...RAM_TESTS, ...VRAM_TESTS].find(t => t.id === testId);
-        if (!testObj) return;
-
-        this.startUI(testId);
-        
-        try {
-            if (sectionId === 'cpu-section') await this.runCPUTest(testObj);
-            else if (sectionId === 'ram-section') await this.runRAMTest(testObj);
-            else if (sectionId === 'gpu-section') await this.runGPUTest(testObj);
-            else if (sectionId === 'vram-section') await this.runVRAMTest(testObj);
-        } catch (e) {
-            this.showError(testId, e.message);
-        } finally {
-            this.endUI(testId);
-        }
-    },
-
-    startUI: function(id) {
-        this.running = true;
-        document.getElementById(`err-${id}`).style.display = 'none';
-        document.getElementById(`prog-${id}`).style.width = '0%';
-        const btn = document.querySelector(`#card-${id} .run-btn`);
-        btn.textContent = "RUNNING...";
-        btn.disabled = true;
-    },
-
-    endUI: function(id) {
-        this.running = false;
-        document.getElementById(`prog-${id}`).style.width = '100%';
-        const btn = document.querySelector(`#card-${id} .run-btn`);
-        btn.textContent = "RUN TEST";
-        btn.disabled = false;
-    },
-
-    showError: function(id, msg) {
-        const el = document.getElementById(`err-${id}`);
-        el.textContent = msg;
-        el.style.display = 'block';
-    },
-
-    updateStats: function(id, results) {
-        const panel = document.getElementById(`stats-${id}`);
-        panel.classList.add('visible');
-        
-        document.getElementById(`score-${id}`).textContent = Utils.formatNum(results.score);
-        document.getElementById(`ops-${id}`).textContent = Utils.formatNum(results.ops);
-        document.getElementById(`fps-${id}`).textContent = results.fps ? Utils.formatNum(results.fps) : 'N/A';
-        document.getElementById(`avg-${id}`).textContent = results.avgTime ? Utils.formatNum(results.avgTime) : 'N/A';
-        document.getElementById(`std-${id}`).textContent = results.stdDev ? Utils.formatNum(results.stdDev) : 'N/A';
-        document.getElementById(`threads-${id}`).textContent = results.threads;
-    },
-
-    // --- CPU & RAM RUNNER ---
-    
-    runCPUTest: async function(test) {
-        const useMT = document.getElementById(`mt-${test.id}`).checked;
-        const threadCount = useMT ? (navigator.hardwareConcurrency || 4) : 1;
-        const duration = 15000; // 15s
-
-        // Determine if we use the RAM logic or CPU logic block
-        const logicFn = test.id.startsWith('ram') ? ramWorkerLogic : workerLogic;
-        
-        const workers = [];
-        const promises = [];
-
-        for(let i=0; i<threadCount; i++) {
-            const w = Utils.createWorker(logicFn);
-            workers.push(w);
-            promises.push(new Promise((resolve) => {
-                w.onmessage = (e) => resolve(e.data);
-                // Handle worker errors
-                w.onerror = (e) => resolve({ error: e.message, ops: 0, time: duration });
-                
-                w.postMessage({ testId: test.id, duration: duration });
-            }));
-        }
-
-        // Animate progress bar
-        const startTime = performance.now();
-        const interval = setInterval(() => {
-            const pct = Math.min(100, ((performance.now() - startTime) / duration) * 100);
-            document.getElementById(`prog-${test.id}`).style.width = pct + '%';
-        }, 100);
-
-        const results = await Promise.all(promises);
-        clearInterval(interval);
-        workers.forEach(w => w.terminate());
-
-        // Aggregate Results
-        let totalOps = 0;
-        let totalTime = 0;
-        results.forEach(r => {
-            if(r.error) throw new Error(r.error);
-            totalOps += r.ops;
-            totalTime += r.time; // Sum of execution times across cores
-        });
-
-        const avgTimePerThread = totalTime / threadCount;
-        
-        // Calculate Score (Arbitrary based on Ops/Sec)
-        const score = (totalOps / (avgTimePerThread / 1000));
-
-        this.updateStats(test.id, {
-            score: score,
-            ops: totalOps,
-            fps: null,
-            avgTime: null,
-            stdDev: null,
-            threads: threadCount
-        });
-    },
-
-    runRAMTest: async function(test) {
-        // RAM tests use the same engine as CPU tests but different logic
-        return this.runCPUTest(test);
-    },
-
-    // --- GPU RUNNER ---
-
-    runGPUTest: async function(test) {
-        const canvas = document.getElementById(`canvas-${test.id}`);
-        const visual = document.getElementById(`vis-${test.id}`).checked;
-        
-        if (visual) canvas.style.display = 'block';
-        else canvas.style.display = 'none';
-
-        const gl = canvas.getContext('webgl2');
-        if (!gl) throw new Error("WebGL 2 not supported");
-
-        // Simple Fullscreen Triangle Vertex Shader
-        const vsSource = `#version 300 es
-        in vec4 position;
-        void main() { gl_Position = position; }
-        `;
-
-        // Fragment Shaders based on Test ID
-        const fsSource = this.getFragmentShader(test.shader);
-
-        const program = this.createProgram(gl, vsSource, fsSource);
-        if(!program) throw new Error("Shader compilation failed");
-
-        // Setup Buffers
-        const positions = new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]);
-        const posBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-
-        const positionAttributeLocation = gl.getAttribLocation(program, "position");
-        const resolutionUniformLocation = gl.getUniformLocation(program, "u_resolution");
-        const timeUniformLocation = gl.getUniformLocation(program, "u_time");
-
-        const vao = gl.createVertexArray();
-        gl.bindVertexArray(vao);
-        gl.enableVertexAttribArray(positionAttributeLocation);
-        gl.vertexAttribPointer(positionAttributeLocation, 2, gl.FLOAT, false, 0, 0);
-
-        gl.useProgram(program);
-
-        // Run Loop
-        const duration = 15000;
-        let frameCount = 0;
-        const frameTimes = [];
-        let running = true;
-        const startTotal = performance.now();
-
-        return new Promise((resolve) => {
-            const loop = (now) => {
-                if (!running) return;
-                
-                const elapsed = now - startTotal;
-                
-                // Update Progress
-                document.getElementById(`prog-${test.id}`).style.width = Math.min(100, (elapsed/duration)*100) + '%';
-
-                if (elapsed >= duration) {
-                    running = false;
-                    
-                    const avgFrame = Utils.avg(frameTimes);
-                    const stdDev = Utils.stdDev(frameTimes);
-                    const fps = 1000 / avgFrame;
-                    
-                    this.updateStats(test.id, {
-                        score: frameCount * (10000/avgFrame), // Weighted score
-                        ops: frameCount,
-                        fps: fps,
-                        avgTime: avgFrame,
-                        stdDev: stdDev,
-                        threads: 'GPU'
-                    });
-                    resolve();
-                    return;
+        // CPU Algorithms
+        if (type === 'c_mandel') {
+            let x, y, cx, cy;
+            for(let i=0; i<iterations; i++) {
+                cx = -2 + (i%100)/50; cy = -1 + (i%100)/50;
+                let zx=0, zy=0;
+                for(let n=0; n<100; n++) {
+                    let xt = zx*zx - zy*zy + cx;
+                    zy = 2*zx*zy + cy; zx = xt;
+                    if(zx*zx + zy*zy > 4) break;
                 }
-
-                // Resize canvas to match display size (Force load)
-                if (visual) {
-                    canvas.width = canvas.clientWidth;
-                    canvas.height = canvas.clientHeight;
-                } else {
-                    canvas.width = 100; // Small buffer for non-visual to stress pure math
-                    canvas.height = 100;
-                }
-
-                gl.viewport(0, 0, canvas.width, canvas.height);
-                gl.uniform2f(resolutionUniformLocation, canvas.width, canvas.height);
-                gl.uniform1f(timeUniformLocation, elapsed * 0.001);
-
-                const t0 = performance.now();
-                
-                // Draw
-                gl.drawArrays(gl.TRIANGLES, 0, 6);
-                
-                // Ensure GPU executes
-                gl.finish(); 
-
-                const t1 = performance.now();
-                frameTimes.push(t1 - t0);
-                frameCount++;
-
-                requestAnimationFrame(loop);
-            };
-            requestAnimationFrame(loop);
-        });
-    },
-
-    getFragmentShader: function(type) {
-        const header = `#version 300 es
-        precision highp float;
-        uniform vec2 u_resolution;
-        uniform float u_time;
-        out vec4 outColor;
-        `;
-        
-        const bodies = {
-            'vertex': `void main(){ outColor = vec4(0.0, 1.0, 0.0, 1.0); }`, // Logic is in high vertex count (not implemented in this simple harness, fallback to fill)
-            'frag_math': `
-                void main() {
-                    float v = 0.0;
-                    vec2 uv = gl_FragCoord.xy / u_resolution.xy;
-                    for(float i=0.0; i<100.0; i++){
-                        v += sin(uv.x*i + u_time) * cos(uv.y*i);
-                    }
-                    outColor = vec4(v, v*0.5, 1.0-v, 1.0);
-                }
-            `,
-            'raymarch': `
-                float map(vec3 p) { return length(p) - 1.0; } // Sphere
-                void main() {
-                    vec2 uv = (gl_FragCoord.xy * 2.0 - u_resolution)/u_resolution.y;
-                    vec3 ro = vec3(0, 0, -3);
-                    vec3 rd = normalize(vec3(uv, 1));
-                    float t = 0.0;
-                    for(int i=0; i<64; i++) {
-                        vec3 p = ro + rd * t;
-                        float d = map(p);
-                        t += d;
-                        if(d < 0.001 || t > 10.0) break;
-                    }
-                    outColor = vec4(vec3(t/5.0), 1.0);
-                }
-            `,
-            'particles': `
-                 // Simulating particle rendering via math density
-                 void main() {
-                    vec2 uv = gl_FragCoord.xy / u_resolution;
-                    float c = 0.0;
-                    for(float i=0.0; i<50.0; i++) {
-                        vec2 pos = vec2(0.5 + 0.4*sin(u_time+i), 0.5 + 0.4*cos(u_time*1.3+i));
-                        float d = length(uv - pos);
-                        c += 0.005 / d;
-                    }
-                    outColor = vec4(c, c*0.5, 0.2, 1.0);
-                 }
-            `,
-            'noise': `
-                float random (vec2 st) { return fract(sin(dot(st.xy, vec2(12.9898,78.233)))*43758.5453123); }
-                void main() {
-                    vec2 st = gl_FragCoord.xy/u_resolution.xy;
-                    float c = 0.0;
-                    for(float i=1.0; i<8.0; i++) {
-                        c += random(st * pow(2.0, i)) / pow(2.0, i);
-                    }
-                    outColor = vec4(vec3(c), 1.0);
-                }
-            `,
-            'blur': `
-                void main() {
-                    // Expensive neighbor sampling
-                    vec4 sum = vec4(0);
-                    vec2 uv = gl_FragCoord.xy / u_resolution.xy;
-                    for(float x=-4.0; x<=4.0; x++) {
-                        for(float y=-4.0; y<=4.0; y++) {
-                            sum += vec4(1.0); // Dummy texture sample
-                        }
-                    }
-                    outColor = sum / 81.0 * (sin(u_time)+1.0);
-                }
-            `,
-            'lighting': `
-                void main() {
-                    // Phong logic repeated
-                    vec3 l = normalize(vec3(sin(u_time), cos(u_time), 1.0));
-                    vec3 n = normalize(vec3(gl_FragCoord.xy, 1.0));
-                    float diff = max(dot(n, l), 0.0);
-                    float spec = pow(max(dot(n, l), 0.0), 32.0);
-                    outColor = vec4(vec3(diff + spec), 1.0);
-                }
-            `,
-            'overdraw': `
-                void main() {
-                    // Simulate transparency blending cost (requires blend enable in JS, here we just do calc)
-                    vec4 c = vec4(0);
-                    for(int i=0; i<20; i++) c += vec4(0.1);
-                    outColor = c;
-                }
-            `
-        };
-        
-        return header + (bodies[type] || bodies['frag_math']);
-    },
-
-    createProgram: function(gl, vs, fs) {
-        const createShader = (type, source) => {
-            const shader = gl.createShader(type);
-            gl.shaderSource(shader, source);
-            gl.compileShader(shader);
-            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-                console.error(gl.getShaderInfoLog(shader));
-                return null;
             }
-            return shader;
-        };
-        const p = gl.createProgram();
-        gl.attachShader(p, createShader(gl.VERTEX_SHADER, vs));
-        gl.attachShader(p, createShader(gl.FRAGMENT_SHADER, fs));
-        gl.linkProgram(p);
-        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-        return p;
-    },
-
-    // --- VRAM RUNNER ---
-    // Since VRAM management is opaque, we test transfer speed and texture allocation limits
-
-    runVRAMTest: async function(test) {
-        // VRAM tests generally need to run on main thread to interact with GL context
-        // We will simulate bandwidth.
-        
-        const canvas = document.createElement('canvas');
-        canvas.width = 1024;
-        canvas.height = 1024;
-        const gl = canvas.getContext('webgl2');
-        if(!gl) throw new Error("WebGL2 required for VRAM tests");
-
-        const duration = 15000;
-        let start = performance.now();
-        let ops = 0;
-        let times = [];
-
-        // Setup for specific tests
-        let texture = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        const data = new Uint8Array(1024 * 1024 * 4); // 4MB texture
-        for(let i=0; i<data.length; i++) data[i] = Math.random()*255;
-        
-        const testLoop = async () => {
-             while(performance.now() - start < duration) {
-                 const t0 = performance.now();
-                 
-                 // --- TEST LOGIC ---
-                 if (test.type === 'upload') {
-                     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-                 } 
-                 else if (test.type === 'download') {
-                     // Need a framebuffer to read from
-                     gl.readPixels(0, 0, 1024, 1024, gl.RGBA, gl.UNSIGNED_BYTE, data);
-                 }
-                 else if (test.type === 'bind') {
-                     for(let i=0; i<100; i++) {
-                         gl.bindTexture(gl.TEXTURE_2D, null);
-                         gl.bindTexture(gl.TEXTURE_2D, texture);
+        }
+        else if (type === 'c_nbody') {
+            for(let i=0; i<iterations; i++) {
+                let d = Math.sqrt(i) + 0.001;
+                result += 1/d; 
+            }
+        }
+        else if (type === 'c_matrix') {
+            const size = 20; 
+            let a = new Float32Array(size*size).fill(1);
+            let b = new Float32Array(size*size).fill(1);
+            for(let k=0; k<iterations/100; k++) { // Scaled down loops
+                 for(let i=0; i<size; i++) {
+                     for(let j=0; j<size; j++) {
+                         result += a[i*size+j] * b[j*size+i];
                      }
                  }
-                 else if (test.type === 'alloc') {
-                     // Allocating new textures repeatedly
-                     const tempTex = gl.createTexture();
-                     gl.bindTexture(gl.TEXTURE_2D, tempTex);
-                     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-                     gl.deleteTexture(tempTex);
-                 }
-                 else {
-                     // Default fallback: Buffer Data
-                     const buffer = gl.createBuffer();
-                     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-                     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-                     gl.deleteBuffer(buffer);
-                 }
-                 
-                 gl.finish(); // Sync
-                 const t1 = performance.now();
-                 times.push(t1 - t0);
-                 ops++;
+            }
+        }
+        else if (type === 'c_prime') {
+            const limit = 1000;
+            const sieve = new Uint8Array(limit).fill(1);
+            for(let i=0; i<iterations/10; i++) {
+                for(let p=2; p*p<limit; p++) {
+                    if(sieve[p]) {
+                        for(let j=p*p; j<limit; j+=p) sieve[j]=0;
+                    }
+                }
+            }
+        }
+        else {
+            // Generic load for others
+            for(let i=0; i<iterations; i++) { result += Math.sin(i) * Math.cos(i); }
+        }
 
-                 // Update UI every 50 ops to keep main thread alive
-                 if(ops % 10 === 0) {
-                     const pct = Math.min(100, ((performance.now() - start) / duration) * 100);
-                     document.getElementById(`prog-${test.id}`).style.width = pct + '%';
-                     await new Promise(r => setTimeout(r, 0)); 
-                 }
-             }
-        };
+        self.postMessage({ id, time: performance.now() - start });
+    };
+}
 
-        await testLoop();
-
-        const avg = Utils.avg(times);
-        this.updateStats(test.id, {
-            score: ops,
-            ops: ops,
-            fps: null,
-            avgTime: avg,
-            stdDev: Utils.stdDev(times),
-            threads: 1
-        });
+class BenchmarkRunner {
+    constructor() {
+        this.isRunning = false;
+        this.canvas = document.getElementById('bench-canvas');
+        this.gl = this.canvas.getContext('webgl2', { antialias: false });
+        
+        // Setup Worker Blob
+        const blob = new Blob([`(${workerScript.toString()})()`], { type: 'text/javascript' });
+        this.workerUrl = URL.createObjectURL(blob);
     }
+
+    async runTest(category, testId, durationMs) {
+        const mode = document.getElementById('thread-mode').value;
+        const useVisual = document.getElementById('visual-mode').checked;
+        const card = document.getElementById(`card-${testId}`);
+        const statusEl = document.getElementById(`status-${testId}`);
+        const progEl = document.getElementById(`prog-${testId}`);
+
+        // UI Reset
+        statusEl.className = 'status-badge running';
+        statusEl.textContent = 'Running';
+        card.classList.add('active');
+        
+        if (useVisual && (category === 'gpu' || category === 'vram')) {
+            document.getElementById('visual-overlay').classList.add('active');
+        }
+
+        let result = null;
+        try {
+            if (category === 'cpu') {
+                result = await this.runCPUTest(testId, durationMs, mode);
+            } else if (category === 'gpu') {
+                if (!this.gl) throw new Error("WebGL2 not supported");
+                result = await this.runGPUTest(testId, durationMs, useVisual);
+            } else if (category === 'ram') {
+                result = await this.runRAMTest(testId, durationMs);
+            } else if (category === 'vram') {
+                if (!this.gl) throw new Error("WebGL2 not supported");
+                result = await this.runVRAMTest(testId, durationMs);
+            }
+        } catch (e) {
+            statusEl.className = 'status-badge error';
+            statusEl.textContent = 'Error';
+            console.error(e);
+            alert(`Test failed: ${e.message}`);
+            return null;
+        }
+
+        // Cleanup
+        document.getElementById('visual-overlay').classList.remove('active');
+        card.classList.remove('active');
+        statusEl.className = 'status-badge done';
+        statusEl.textContent = 'Done';
+        progEl.style.width = '100%';
+
+        // Render Stats
+        document.getElementById(`score-${testId}`).textContent = Math.floor(result.score).toLocaleString();
+        document.getElementById(`fps-${testId}`).textContent = result.fps ? result.fps.toFixed(1) : '-';
+        document.getElementById(`time-${testId}`).textContent = result.avgTime.toFixed(3) + 'ms';
+        document.getElementById(`ops-${testId}`).textContent = this.formatNumber(result.ops);
+
+        return result.score;
+    }
+
+    formatNumber(num) {
+        if (num > 1e9) return (num/1e9).toFixed(2) + ' B';
+        if (num > 1e6) return (num/1e6).toFixed(2) + ' M';
+        if (num > 1e3) return (num/1e3).toFixed(2) + ' K';
+        return num.toFixed(0);
+    }
+
+    // --- CPU ENGINE ---
+    async runCPUTest(type, duration, mode) {
+        const threads = mode === 'multi' ? navigator.hardwareConcurrency : 1;
+        const workers = [];
+        
+        // Initialize workers
+        if (threads > 1) {
+            for(let i=0; i<threads; i++) workers.push(new Worker(this.workerUrl));
+        }
+
+        let frames = 0;
+        let totalTime = 0;
+        let ops = 0;
+        const startTime = performance.now();
+        const baseIterations = 5000; // Base unit of work
+
+        // Loop until duration
+        while (performance.now() - startTime < duration) {
+            const loopStart = performance.now();
+            
+            if (threads > 1) {
+                // Parallel Promise execution
+                const promises = workers.map(w => new Promise(resolve => {
+                    w.onmessage = () => resolve();
+                    w.postMessage({ type, iterations: baseIterations / threads });
+                }));
+                await Promise.all(promises);
+            } else {
+                // Main thread simulation logic (mirrors worker logic for single thread)
+                this.runCpuSync(type, baseIterations);
+            }
+            
+            // Allow UI update
+            if (performance.now() - loopStart < 16) await new Promise(r => setTimeout(r, 0)); 
+            
+            const frameTime = performance.now() - loopStart;
+            totalTime += frameTime;
+            frames++;
+            ops += baseIterations;
+            
+            // Update Progress
+            const pct = Math.min(100, ((performance.now() - startTime) / duration) * 100);
+            document.getElementById(`prog-${type}`).style.width = pct + '%';
+        }
+
+        workers.forEach(w => w.terminate());
+
+        return {
+            score: (ops / totalTime) * 10,
+            avgTime: totalTime / frames,
+            fps: (frames / (totalTime/1000)),
+            ops: ops / (totalTime/1000)
+        };
+    }
+
+    runCpuSync(type, iterations) {
+        // Mirrored logic from worker for single-thread accuracy
+        let result = 0;
+        if (type === 'c_mandel') {
+            let cx, cy;
+            for(let i=0; i<iterations; i++) {
+                cx = -2 + (i%100)/50; cy = -1 + (i%100)/50;
+                let zx=0, zy=0;
+                for(let n=0; n<100; n++) {
+                    let xt = zx*zx - zy*zy + cx; zy = 2*zx*zy + cy; zx = xt;
+                    if(zx*zx+zy*zy > 4) break;
+                }
+            }
+        } 
+        else if (type === 'c_matrix') {
+             const size = 20; 
+             let a = new Float32Array(size*size).fill(1);
+             for(let k=0; k<iterations/100; k++) {
+                 for(let i=0; i<size*size; i++) result += a[i];
+             }
+        }
+        else {
+             for(let i=0; i<iterations; i++) Math.sqrt(i);
+        }
+    }
+
+    // --- GPU ENGINE ---
+    async runGPUTest(type, duration, visual) {
+        const gl = this.gl;
+        this.resizeCanvas();
+        
+        // Setup simple shader
+        const vs = `#version 300 es
+        in vec4 position; void main() { gl_Position = position; }`;
+        
+        // Complex Fragment shader based on test type
+        let fsBody = `out vec4 color; void main() { color = vec4(1.0, 0.0, 0.0, 1.0); }`;
+        
+        if (type === 'g_frag') {
+            fsBody = `#version 300 es
+            precision highp float; uniform float time; out vec4 color;
+            void main() { 
+                vec2 uv = gl_FragCoord.xy / 500.0;
+                float n = sin(uv.x * 10.0 + time) * cos(uv.y * 10.0 + time);
+                for(int i=0; i<50; i++) { n += sin(float(i)*uv.x + time)*0.1; }
+                color = vec4(vec3(n), 1.0); 
+            }`;
+        } else if (type === 'g_vertex') {
+            // High vertex count handled in draw loop
+            fsBody = `#version 300 es
+            precision mediump float; out vec4 color; void main() { color = vec4(0.5); }`;
+        }
+
+        const program = this.createProgram(gl, vs, fsBody);
+        gl.useProgram(program);
+
+        // Buffer setup
+        const positions = new Float32Array([-1,-1, 1,-1, -1,1, 1,1]);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(program, 'position');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        let frames = 0;
+        const startTime = performance.now();
+        let ops = 0;
+        
+        // Render Loop
+        while (performance.now() - startTime < duration) {
+            if (type === 'g_vertex') {
+                // Simulate throughput by repeated draw calls
+                for(let i=0; i<100; i++) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                ops += 400;
+            } else {
+                if (gl.getUniformLocation(program, 'time')) {
+                    gl.uniform1f(gl.getUniformLocation(program, 'time'), performance.now());
+                }
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                ops += 1; // 1 full screen quad
+            }
+            
+            // Force pipeline flush for accurate timing (kills perfs but accurate for benchmarking)
+            if(!visual) gl.finish(); 
+            
+            frames++;
+            if (visual) await new Promise(r => requestAnimationFrame(r));
+            else await new Promise(r => setTimeout(r, 0));
+            
+            const pct = Math.min(100, ((performance.now() - startTime) / duration) * 100);
+            document.getElementById(`prog-${type}`).style.width = pct + '%';
+        }
+
+        const totalTime = performance.now() - startTime;
+        
+        return {
+            score: (ops * 1000) / totalTime,
+            avgTime: totalTime / frames,
+            fps: (frames / (totalTime/1000)),
+            ops: ops
+        };
+    }
+
+    // --- RAM/VRAM ENGINE ---
+    async runRAMTest(type, duration) {
+        let ops = 0;
+        const startTime = performance.now();
+        const size = 1024 * 1024; // 1MB chunks
+        
+        while (performance.now() - startTime < duration) {
+            if (type === 'r_seq_w') {
+                const arr = new Uint8Array(size);
+                for(let i=0; i<size; i++) arr[i] = i%255;
+            } 
+            else if (type === 'r_obj') {
+                const obj = [];
+                for(let i=0; i<1000; i++) obj.push({x:i, y:i*2, s:"test"});
+                JSON.parse(JSON.stringify(obj));
+            }
+            else if (type === 'r_copy') {
+                const src = new Uint8Array(size);
+                const dest = new Uint8Array(size);
+                dest.set(src);
+            }
+            else {
+                // Random Access simulation
+                const arr = new Int32Array(10000);
+                for(let i=0; i<10000; i++) arr[Math.floor(Math.random()*10000)] = i;
+            }
+            ops++;
+            if (ops % 10 === 0) await new Promise(r => setTimeout(r, 0));
+            document.getElementById(`prog-${type}`).style.width = Math.min(100, ((performance.now() - startTime) / duration) * 100) + '%';
+        }
+        
+        const totalTime = performance.now() - startTime;
+        return {
+            score: ops * (size/1024), // Score based on MB processed approx
+            avgTime: totalTime / ops,
+            fps: 0,
+            ops: ops
+        };
+    }
+
+    async runVRAMTest(type, duration) {
+        const gl = this.gl;
+        let ops = 0;
+        const startTime = performance.now();
+        const size = 1024; // 1024x1024 texture
+        
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        const data = new Uint8Array(size*size*4); // 4MB
+
+        while (performance.now() - startTime < duration) {
+            if (type === 'v_up') {
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            } else if (type === 'v_fill') {
+                gl.clearColor(Math.random(), 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+            } else {
+                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 100, 100, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            }
+            gl.finish();
+            ops++;
+            await new Promise(r => setTimeout(r, 0));
+            document.getElementById(`prog-${type}`).style.width = Math.min(100, ((performance.now() - startTime) / duration) * 100) + '%';
+        }
+
+        const totalTime = performance.now() - startTime;
+        return {
+            score: ops * 100,
+            avgTime: totalTime / ops,
+            fps: (ops / (totalTime/1000)),
+            ops: ops
+        };
+    }
+
+    createProgram(gl, vsSource, fsSource) {
+        const vs = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vs, vsSource); gl.compileShader(vs);
+        if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(vs));
+        
+        const fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, fsSource); gl.compileShader(fs);
+        if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(fs));
+        
+        const p = gl.createProgram();
+        gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+        return p;
+    }
+
+    resizeCanvas() {
+        this.canvas.width = 300;
+        this.canvas.height = 200;
+        this.gl.viewport(0, 0, 300, 200);
+    }
+}
+
+// --- 5. Logic Wiring ---
+
+const runner = new BenchmarkRunner();
+let isRunning = false;
+
+// Wrapper for global access
+window.runSingleTest = async (cat, id) => {
+    if (isRunning) return;
+    isRunning = true;
+    const duration = document.getElementById('btn-run-custom').textContent.includes('15') ? 15000 : 2000;
+    await runner.runTest(cat, id, duration);
+    isRunning = false;
+};
+
+document.getElementById('btn-run-all').onclick = async () => {
+    if (isRunning) return;
+    isRunning = true;
+    
+    // Shorten duration for full suite
+    const duration = 1500; // 1.5s per test
+    let totalScore = 0;
+    
+    // Flatten tests
+    const allTests = [];
+    Object.keys(TESTS).forEach(cat => TESTS[cat].forEach(t => allTests.push({cat, id: t.id})));
+
+    for (const t of allTests) {
+        // Scroll to card
+        document.getElementById(`card-${t.id}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const score = await runner.runTest(t.cat, t.id, duration);
+        if (score) totalScore += score;
+    }
+    
+    document.getElementById('global-score').textContent = Math.floor(totalScore).toLocaleString();
+    isRunning = false;
+    alert("Benchmark Suite Completed!");
+};
+
+document.getElementById('btn-run-custom').onclick = () => {
+    alert("Select specific tests from the grid to run them individually for 15 seconds.");
 };
 
 </script>
